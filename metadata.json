@@ -1,0 +1,6 @@
+{
+  "name": "PDF Studio",
+  "description": "Offline Arabic-first PDF studio: convert images to PDF, scan documents with ML Kit, merge PDFs, edit pages with PdfBox-Android, and manage your local library.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
