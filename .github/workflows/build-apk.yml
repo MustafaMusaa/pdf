@@ -19,14 +19,33 @@ jobs:
           distribution: temurin
           java-version: '21'
 
-      - name: Set up Android SDK
+      - name: Set up Android SDK & accept licenses
         uses: android-actions/setup-android@v3
+        with:
+          cmdline-tools-version: '13114758'
 
-      - name: Restore debug keystore
+      - name: Install Android SDK components
+        run: |
+          yes | sdkmanager --licenses > /dev/null 2>&1 || true
+          PLATFORM=$(sdkmanager --list 2>/dev/null | grep -oE 'platforms;android-37(\.0)?' | head -n1 || true)
+          if [ -n "$PLATFORM" ]; then
+            sdkmanager "$PLATFORM" "platform-tools" || true
+          else
+            echo "Android 37 platform not found in sdkmanager; Gradle will attempt auto-download if available."
+            sdkmanager "platform-tools" || true
+          fi
+
+      - name: Set up Gradle 9.3.1
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.3.1'
+
+      - name: Restore or generate debug keystore
         run: |
           if [ -f debug.keystore.base64 ]; then
-            base64 -d debug.keystore.base64 > debug.keystore
-          elif [ ! -f debug.keystore ]; then
+            tr -d '[:space:]' < debug.keystore.base64 | base64 -d > debug.keystore || rm -f debug.keystore
+          fi
+          if [ ! -s debug.keystore ]; then
             keytool -genkey -v -keystore debug.keystore \
               -storepass android -alias androiddebugkey -keypass android \
               -keyalg RSA -keysize 2048 -validity 10000 \
@@ -35,11 +54,11 @@ jobs:
 
       - name: Build Debug APK
         run: |
-          if [ -f gradlew ]; then
+          if [ -f gradlew ] && [ -f gradle/wrapper/gradle-wrapper.jar ]; then
             chmod +x gradlew
-            ./gradlew :app:assembleDebug --no-daemon
+            ./gradlew :app:assembleDebug --no-daemon --stacktrace
           else
-            gradle :app:assembleDebug --no-daemon
+            gradle :app:assembleDebug --no-daemon --stacktrace
           fi
 
       - name: Upload APK artifact
